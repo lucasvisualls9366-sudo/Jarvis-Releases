@@ -1,0 +1,103 @@
+name: Publicar JARVIS 2.1.283 — capa FORTZONE
+on:
+  push:
+    branches: [cover-fortzone-283]
+    paths: ['.github/workflows/fortzone-cover-283.yml','cover-patch-283.cjs','verify-cover-283.cjs']
+permissions:
+  contents: write
+concurrency:
+  group: jarvis-cover-282
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Baixar base distribuída e capa aprovada
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_TOKEN: ${{ secrets.JARVIS_SOURCE_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = 2.1.282
+          gh release download 2.1.282 -p JARVIS-Setup-2.1.282.exe
+          echo 'abf78710c7264e5ab388b4ec3adad96397e5bac2b7ae3e3ba4826bc4fb658db7  JARVIS-Setup-2.1.282.exe' | sha256sum -c -
+          GH_TOKEN="$SOURCE_TOKEN" gh api "repos/lukasvisualls-dev/Jarvis/git/blobs/89427dc5841d4f89c3f5a718891ae43e42956ee2" --jq .content | base64 --decode > cover.png
+          test "$(git hash-object cover.png)" = 89427dc5841d4f89c3f5a718891ae43e42956ee2
+          7z x JARVIS-Setup-2.1.282.exe -oouter -y >/dev/null
+          7z x 'outer/$PLUGINSDIR/app-64.7z' -oapp -y >/dev/null
+      - name: Preparar empacotador
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p pack
+          cd pack
+          cat > package.json <<'JSON'
+          {"name":"jarvis-app","version":"2.1.283","description":"JARVIS - Sistema Operacional Neural","author":"LukasVisualls","main":"index.js","devDependencies":{"electron-builder":"26.15.3","@electron/asar":"3.4.1","@electron/fuses":"1.8.0","rcedit":"4.0.1","sharp":"0.34.5","playwright-core":"1.51.1"}}
+          JSON
+          npm install --no-audit --no-fund --ignore-scripts
+          cat > builder.yml <<'YAML'
+          appId: com.jarvis.app
+          productName: JARVIS
+          copyright: Copyright © 2026 LukasVisualls
+          electronVersion: 43.2.0
+          artifactName: ${productName}-Setup-${version}.${ext}
+          directories:
+            output: dist
+          publish:
+            provider: github
+            owner: lucasvisualls9366-sudo
+            repo: Jarvis-Releases
+            releaseType: release
+          win:
+            icon: ../app/resources/jarvis-taskbar-276.ico
+            target: nsis
+          nsis:
+            oneClick: false
+            allowToChangeInstallationDirectory: true
+            createDesktopShortcut: true
+            createStartMenuShortcut: true
+            shortcutName: JARVIS
+            uninstallDisplayName: JARVIS
+          YAML
+      - name: Alterar somente capa e versão do pacote verificado
+        shell: bash
+        run: node cover-patch-283.cjs
+      - name: Atualizar metadados Windows e gerar instalador
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd pack
+          node -e "const m=require('rcedit');const rcedit=m.rcedit||m.default||m;rcedit('../app/JARVIS.exe',{'file-version':'2.1.283','product-version':'2.1.283'}).catch(e=>{console.error(e);process.exit(1)})"
+          npx electron-builder --config builder.yml --prepackaged ../app --win nsis --x64 --publish never
+          test -f dist/JARVIS-Setup-2.1.283.exe
+          test -f dist/JARVIS-Setup-2.1.283.exe.blockmap
+          test -f dist/latest.yml
+          grep -q 'version: 2.1.283' dist/latest.yml
+          7z x dist/JARVIS-Setup-2.1.283.exe -o../verify-outer -y >/dev/null
+          7z x '../verify-outer/$PLUGINSDIR/app-64.7z' -o../verify-app -y >/dev/null
+          cd ..
+          node verify-cover-283.cjs
+      - name: Publicar depois de conferir instalador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = 2.1.282
+          cd pack/dist
+          sha256sum JARVIS-Setup-2.1.283.exe JARVIS-Setup-2.1.283.exe.blockmap latest.yml > SHA256-2.1.283.txt
+          gh release create 2.1.283 JARVIS-Setup-2.1.283.exe JARVIS-Setup-2.1.283.exe.blockmap latest.yml SHA256-2.1.283.txt --draft --title 'JARVIS 2.1.283' --notes 'Corrige a imagem WebP efetivamente utilizada pelo cartão FORTZONE, com URL versionada e capa Anime Pilot aprovada. Mantém o aplicativo 2.1.282 e as correções instaladas.'
+          mkdir verify
+          gh release download 2.1.283 -D verify
+          cd verify
+          sha256sum -c ../SHA256-2.1.283.txt
+          gh release edit 2.1.283 --draft=false --latest
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = 2.1.283
