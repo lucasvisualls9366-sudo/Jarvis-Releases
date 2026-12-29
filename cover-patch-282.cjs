@@ -35,9 +35,9 @@ for(const [p,v] of files.sort((a,b)=>Number(a[1].offset)-Number(b[1].offset))){
 const j=Buffer.from(JSON.stringify(root)),padded=Math.ceil((4+j.length)/4)*4,head=Buffer.alloc(8+4+padded);
 head.writeUInt32LE(4,0);head.writeUInt32LE(4+padded,4);head.writeUInt32LE(padded,8);head.writeUInt32LE(j.length,12);j.copy(head,16);
 const fd=fs.openSync(tmp,'w');fs.writeSync(fd,head);for(const b of body)fs.writeSync(fd,b);fs.closeSync(fd);
-for(const [p,digest] of hashes)assert.equal(sha(asar.extractFile(tmp,p)),digest,p);
+for(const [p,digest] of hashes)assert.equal(sha(asar.extractFile(tmp,path.normalize(p))),digest,p);
 assert.equal(JSON.parse(asar.extractFile(tmp,'package.json')).version,'2.1.282');
-assert(asar.extractFile(tmp,cover).equals(changed.get(cover)));
+assert(asar.extractFile(tmp,path.normalize(cover)).equals(changed.get(cover)));
 fs.renameSync(tmp,file);
 console.log('Capa e versão alteradas. Conteúdo intacto de',hashes.size-2,'arquivos ASAR conferido por SHA-256.');
 })().catch(e=>{console.error(e);process.exitCode=1});

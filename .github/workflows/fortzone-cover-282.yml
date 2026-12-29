@@ -83,7 +83,7 @@ jobs:
           7z x dist/JARVIS-Setup-2.1.282.exe -o../verify-outer -y >/dev/null
           7z x '../verify-outer/$PLUGINSDIR/app-64.7z' -o../verify-app -y >/dev/null
           cd ..
-          node -e "const a=require('./pack/node_modules/@electron/asar');const fs=require('fs');const crypto=require('crypto');const digest=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');if(digest('app/resources/app.asar')!==digest('verify-app/resources/app.asar'))throw Error('ASAR');if(JSON.parse(a.extractFile('verify-app/resources/app.asar','package.json')).version!=='2.1.282')throw Error('version');if(!a.extractFile('verify-app/resources/app.asar','dist/games/battle-royale-cover.png').equals(fs.readFileSync('cover.png')))throw Error('cover');"
+          node -e "const a=require('./pack/node_modules/@electron/asar');const fs=require('fs');const crypto=require('crypto');const digest=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');if(digest('app/resources/app.asar')!==digest('verify-app/resources/app.asar'))throw Error('ASAR');if(JSON.parse(a.extractFile('verify-app/resources/app.asar','package.json')).version!=='2.1.282')throw Error('version');if(!a.extractFile('verify-app/resources/app.asar',require('path').normalize('dist/games/battle-royale-cover.png')).equals(fs.readFileSync('cover.png')))throw Error('cover');"
       - name: Publicar depois de conferir instalador
         shell: bash
         env:
