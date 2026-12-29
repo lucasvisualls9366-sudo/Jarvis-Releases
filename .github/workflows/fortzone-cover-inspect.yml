@@ -1,0 +1,40 @@
+name: Inspecionar base JARVIS 2.1.281
+on:
+  push:
+    branches: [cover-fortzone-282]
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar e extrair instalador atual
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download 2.1.281 -R "$GITHUB_REPOSITORY" -p JARVIS-Setup-2.1.281.exe
+          echo '0c2973762ac740ea4ca420d092c807dcc9072836bfc3dda44b2010c94a27d2b9  JARVIS-Setup-2.1.281.exe' | sha256sum -c -
+          7z x JARVIS-Setup-2.1.281.exe -oouter -y >/dev/null
+          find outer -maxdepth 2 -type f | head -80
+          archive="$(find outer -iname 'app-64.7z' -print -quit)"
+          test -n "$archive"
+          7z x "$archive" -oapp -y >/dev/null
+          find app/resources -maxdepth 2 -type f | head -60
+          npm install --no-audit --no-fund --prefix /tmp/asar @electron/asar@3.4.1
+          node --input-type=commonjs - <<'JS'
+          const asar=require('/tmp/asar/node_modules/@electron/asar');
+          const fs=require('fs');
+          const p='app/resources/app.asar';
+          if(fs.existsSync(p)){
+            const pkg=JSON.parse(asar.extractFile(p,'package.json'));
+            console.log('VERSION',pkg.version,'PRODUCT',pkg.build?.productName,'PACKAGE',pkg.name);
+            console.log('BUILD',JSON.stringify(pkg.build||{}));
+            console.log('COVERS',asar.listPackage(p).filter(x=>/battle-royale-cover/.test(x)));
+            console.log('UNPACK COUNT',asar.listPackage(p).filter(x=>{try{return asar.statFile(p,x.slice(1)).unpacked}catch{return false}}).length);
+          } else {
+            const pkg=JSON.parse(fs.readFileSync('app/resources/app/package.json'));
+            console.log('VERSION',pkg.version,'PRODUCT',pkg.build?.productName,'PACKAGE',pkg.name);
+            console.log('BUILD',JSON.stringify(pkg.build||{}));
+          }
+          JS
