@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           cd pack
-          node -e "const {rcedit}=require('rcedit');rcedit('../app/JARVIS.exe',{'file-version':'2.1.282','product-version':'2.1.282'}).catch(e=>{console.error(e);process.exit(1)})"
+          node -e "const m=require('rcedit');const rcedit=m.rcedit||m.default||m;rcedit('../app/JARVIS.exe',{'file-version':'2.1.282','product-version':'2.1.282'}).catch(e=>{console.error(e);process.exit(1)})"
           npx electron-builder --config builder.yml --prepackaged ../app --win nsis --x64 --publish never
           test -f dist/JARVIS-Setup-2.1.282.exe
           test -f dist/JARVIS-Setup-2.1.282.exe.blockmap

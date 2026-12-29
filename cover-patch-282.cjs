@@ -9,7 +9,7 @@ const exe='app/JARVIS.exe', file='app/resources/app.asar', tmp=file+'.patched';
 const fuses=await getCurrentFuseWire(exe);
 console.log('Fuses',fuses);
 const integrity=fuses[FuseV1Options.EnableEmbeddedAsarIntegrityValidation];
-assert(integrity===FuseState.DISABLE||integrity===FuseState.REMOVED,'ASAR integrity enabled or unknown; refusing to invalidate executable binding');
+assert(integrity===48,'ASAR integrity enabled or unknown; refusing to invalidate executable binding');
 const raw=fs.readFileSync(file);
 const headerSize=raw.readUInt32LE(4), jsonSize=raw.readUInt32LE(12), dataStart=8+headerSize;
 const root=JSON.parse(raw.subarray(16,16+jsonSize).toString());
