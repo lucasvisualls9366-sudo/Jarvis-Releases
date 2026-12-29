@@ -1,0 +1,35 @@
+name: Diagnosticar capa carregada no JARVIS 2.1.282
+on:
+  push:
+    branches: [cover-fortzone-283]
+    paths: ['.github/workflows/fortzone-cover-diagnose.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verificar pacote distribuído
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download 2.1.282 -R "$GITHUB_REPOSITORY" -p JARVIS-Setup-2.1.282.exe
+          echo 'abf78710c7264e5ab388b4ec3adad96397e5bac2b7ae3e3ba4826bc4fb658db7  JARVIS-Setup-2.1.282.exe' | sha256sum -c -
+          7z x JARVIS-Setup-2.1.282.exe -oouter -y >/dev/null
+          7z x 'outer/$PLUGINSDIR/app-64.7z' -oapp -y >/dev/null
+          npm install --no-audit --no-fund --prefix /tmp/asar @electron/asar@3.4.1
+          node - <<'JS'
+          const a=require('/tmp/asar/node_modules/@electron/asar'),crypto=require('crypto');
+          const f='app/resources/app.asar';
+          for(const p of a.listPackage(f).map(p=>p.slice(1))){
+            if(/cover|\/games\/[^/]+\.(png|webp|jpg)$/i.test(p)&&/\.(png|webp|jpg|jpeg)$/i.test(p)){
+              const b=a.extractFile(f,p);console.log('IMAGE',p,b.length,crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'));
+            }
+            if((p.startsWith('dist/')||p.startsWith('electron/'))&&/\.(?:m?js|cjs|css|html)$/.test(p)){
+              let s;try{s=a.extractFile(f,p).toString()}catch{continue}
+              const pats=[/battle-royale-cover.{0,80}/gi,/fortzone-cover.{0,80}/gi,/[^"'`\s]{0,50}cover\.png.{0,60}/gi,/serviceWorker.{0,80}/g,/express\.static.{0,100}/g,/\b(?:cache-control|Cache-Control).{0,110}/g];
+              for(let i=0;i<pats.length;i++){const m=[...s.matchAll(pats[i])];if(m.length){console.log('REF',p,i,m.length);for(const e of m.slice(0,8))console.log(s.slice(Math.max(0,e.index-75),e.index+e[0].length+35).replace(/[\r\n]/g,' '));}}
+            }
+          }
+          JS
